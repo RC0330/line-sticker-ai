@@ -2,9 +2,7 @@ import JSZip from "jszip";
 import { saveAs } from "file-saver";
 
 const app =
-  document.getElementById(
-    "app"
-  );
+  document.getElementById("app");
 
 app.innerHTML = `
 
@@ -52,76 +50,44 @@ LINE貼圖 AI 工作站 PRO
 
   </select>
 
-  <label>
-    描邊
-  </label>
-
-  <input
-    type="range"
-    id="strokeSize"
-    min="0"
-    max="30"
-    value="8"
-  />
-
 </div>
 
 <p id="status">
 等待圖片...
 </p>
 
-<canvas
-  id="canvas"
-  width="1400"
-  height="900"
-></canvas>
+<canvas id="canvas"></canvas>
 
 <p>
-拖曳移動｜右下角圓點縮放｜Delete刪除
+拖曳移動｜右下角縮放｜雙擊刪除
 </p>
 
 <div id="results"></div>
 `;
 
 const canvas =
-  document.getElementById(
-    "canvas"
-  );
+  document.getElementById("canvas");
 
 const ctx =
   canvas.getContext("2d");
 
 const upload =
-  document.getElementById(
-    "upload"
-  );
+  document.getElementById("upload");
 
 const results =
-  document.getElementById(
-    "results"
-  );
+  document.getElementById("results");
 
 const statusText =
-  document.getElementById(
-    "status"
-  );
+  document.getElementById("status");
 
 const exportMode =
-  document.getElementById(
-    "exportMode"
-  );
-
-const strokeSize =
-  document.getElementById(
-    "strokeSize"
-  );
+  document.getElementById("exportMode");
 
 let image = null;
 
 let cropBoxes = [];
 
 let selected = -1;
-let lastTapTime = 0;
 
 let dragging = -1;
 let resizing = -1;
@@ -134,6 +100,8 @@ let startMouseY = 0;
 
 let startWidth = 0;
 let startHeight = 0;
+
+let lastTapTime = 0;
 
 const handleSize = 32;
 
@@ -149,40 +117,60 @@ upload.addEventListener(
     if (!file)
       return;
 
-    const data =
-      await readFile(file);
-
-    image =
-      await loadImage(data);
-
-    autoDetect();
-
-    draw();
-
-    statusText.innerText =
-      "圖片已載入";
+    await loadFile(file);
   }
 );
 
-function readFile(file) {
+async function loadFile(file) {
 
-  return new Promise(
-    (resolve) => {
+  const reader =
+    new FileReader();
 
-      const reader =
-        new FileReader();
+  reader.onload =
+    async (e) => {
 
-      reader.onload =
-        () =>
-          resolve(
-            reader.result
-          );
+      const data =
+        e.target.result;
 
-      reader.readAsDataURL(
-        file
-      );
-    }
-  );
+      image =
+        await loadImage(data);
+
+      // ===== 維持原圖比例 =====
+
+      const maxWidth = 1400;
+
+      const scale =
+        Math.min(
+          1,
+          maxWidth /
+            image.width
+        );
+
+      canvas.width =
+        Math.round(
+          image.width *
+            scale
+        );
+
+      canvas.height =
+        Math.round(
+          image.height *
+            scale
+        );
+
+      cropBoxes = [];
+
+      selected = -1;
+
+      autoDetect();
+
+      draw();
+
+      statusText.innerText =
+        "圖片已載入";
+    };
+
+  reader.readAsDataURL(file);
 }
 
 function loadImage(src) {
@@ -194,7 +182,8 @@ function loadImage(src) {
         new Image();
 
       img.onload =
-        () => resolve(img);
+        () =>
+          resolve(img);
 
       img.src = src;
     }
@@ -244,13 +233,16 @@ function autoDetect() {
   const visited =
     new Uint8Array(
       temp.width *
-      temp.height
+        temp.height
     );
 
   function getPixel(x, y) {
 
     const idx =
-      (y * temp.width + x) * 4;
+      (y *
+        temp.width +
+        x) *
+      4;
 
     return {
 
@@ -317,13 +309,13 @@ function autoDetect() {
     return Math.sqrt(
 
       (c1.r - c2.r) **
-      2 +
+        2 +
 
       (c1.g - c2.g) **
-      2 +
+        2 +
 
       (c1.b - c2.b) **
-      2
+        2
     );
   }
 
@@ -341,7 +333,10 @@ function autoDetect() {
     return diff > 35;
   }
 
-  function floodFill(startX, startY) {
+  function floodFill(
+    startX,
+    startY
+  ) {
 
     const stack = [
       [startX, startY]
@@ -370,7 +365,9 @@ function autoDetect() {
       ) continue;
 
       const id =
-        y * temp.width + x;
+        y *
+          temp.width +
+        x;
 
       if (
         visited[id]
@@ -383,21 +380,48 @@ function autoDetect() {
       ) continue;
 
       minX =
-        Math.min(minX, x);
+        Math.min(
+          minX,
+          x
+        );
 
       minY =
-        Math.min(minY, y);
+        Math.min(
+          minY,
+          y
+        );
 
       maxX =
-        Math.max(maxX, x);
+        Math.max(
+          maxX,
+          x
+        );
 
       maxY =
-        Math.max(maxY, y);
+        Math.max(
+          maxY,
+          y
+        );
 
-      stack.push([x + 1, y]);
-      stack.push([x - 1, y]);
-      stack.push([x, y + 1]);
-      stack.push([x, y - 1]);
+      stack.push([
+        x + 1,
+        y
+      ]);
+
+      stack.push([
+        x - 1,
+        y
+      ]);
+
+      stack.push([
+        x,
+        y + 1
+      ]);
+
+      stack.push([
+        x,
+        y - 1
+      ]);
     }
 
     return {
@@ -426,7 +450,9 @@ function autoDetect() {
     ) {
 
       const id =
-        y * temp.width + x;
+        y *
+          temp.width +
+        x;
 
       if (
         visited[id]
@@ -541,8 +567,10 @@ function draw() {
       ctx.beginPath();
 
       ctx.arc(
-        hx + handleSize / 2,
-        hy + handleSize / 2,
+        hx +
+          handleSize / 2,
+        hy +
+          handleSize / 2,
         handleSize / 2,
         0,
         Math.PI * 2
@@ -553,8 +581,6 @@ function draw() {
 
       ctx.fill();
 
-      ctx.lineWidth = 2;
-
       ctx.strokeStyle =
         "#000000";
 
@@ -563,7 +589,7 @@ function draw() {
   );
 }
 
-// ===== 座標換算 =====
+// ===== 座標 =====
 
 function getMousePos(e) {
 
@@ -592,9 +618,12 @@ function getMousePos(e) {
   };
 }
 
-// ===== Mouse Down =====
+// ===== Interaction =====
 
-function startInteraction(mx, my) {
+function startInteraction(
+  mx,
+  my
+) {
 
   for (
     let index =
@@ -618,16 +647,18 @@ function startInteraction(mx, my) {
 
     const dx =
       mx -
-      (hx + handleSize / 2);
+      (hx +
+        handleSize / 2);
 
     const dy =
       my -
-      (hy + handleSize / 2);
+      (hy +
+        handleSize / 2);
 
     const distance =
       Math.sqrt(
         dx * dx +
-        dy * dy
+          dy * dy
       );
 
     // ===== Resize =====
@@ -657,40 +688,44 @@ function startInteraction(mx, my) {
       return;
     }
 
-    // ===== Drag =====
-
     const inBox =
       mx > box.x &&
       mx <
         box.x +
-        box.width &&
+          box.width &&
       my > box.y &&
       my <
         box.y +
-        box.height;
+          box.height;
 
-    const now = Date.now();
-
-    if (
-      selected === index &&
-      now - lastTapTime < 300
-    ) {
-
-      cropBoxes.splice(
-        index,
-        1
-      );
-
-      selected = -1;
-
-      draw();
-
-      return;
-    }
-
-lastTapTime = now;
-    
     if (inBox) {
+
+      const now =
+        Date.now();
+
+      // ===== 雙擊刪除 =====
+
+      if (
+        selected ===
+          index &&
+        now -
+          lastTapTime <
+          300
+      ) {
+
+        cropBoxes.splice(
+          index,
+          1
+        );
+
+        selected = -1;
+
+        draw();
+
+        return;
+      }
+
+      lastTapTime = now;
 
       dragging =
         index;
@@ -711,47 +746,10 @@ lastTapTime = now;
   }
 }
 
-canvas.addEventListener(
-  "mousedown",
-  (e) => {
-
-    const pos =
-      getMousePos(e);
-
-    startInteraction(
-      pos.x,
-      pos.y
-    );
-  }
-);
-
-// ===== Touch =====
-
-canvas.addEventListener(
-  "touchstart",
-  (e) => {
-
-    e.preventDefault();
-
-    const touch =
-      e.touches[0];
-
-    const pos =
-      getMousePos(touch);
-
-    startInteraction(
-      pos.x,
-      pos.y
-    );
-  },
-  { passive:false }
-);
-
-// ===== Move =====
-
-function moveInteraction(mx, my) {
-
-  // ===== Drag =====
+function moveInteraction(
+  mx,
+  my
+) {
 
   if (dragging !== -1) {
 
@@ -767,8 +765,6 @@ function moveInteraction(mx, my) {
 
     draw();
   }
-
-  // ===== Resize =====
 
   if (resizing !== -1) {
 
@@ -798,6 +794,28 @@ function moveInteraction(mx, my) {
   }
 }
 
+function endInteraction() {
+
+  dragging = -1;
+  resizing = -1;
+}
+
+// ===== Mouse =====
+
+canvas.addEventListener(
+  "mousedown",
+  (e) => {
+
+    const pos =
+      getMousePos(e);
+
+    startInteraction(
+      pos.x,
+      pos.y
+    );
+  }
+);
+
 canvas.addEventListener(
   "mousemove",
   (e) => {
@@ -810,6 +828,33 @@ canvas.addEventListener(
       pos.y
     );
   }
+);
+
+canvas.addEventListener(
+  "mouseup",
+  endInteraction
+);
+
+// ===== Touch =====
+
+canvas.addEventListener(
+  "touchstart",
+  (e) => {
+
+    e.preventDefault();
+
+    const touch =
+      e.touches[0];
+
+    const pos =
+      getMousePos(touch);
+
+    startInteraction(
+      pos.x,
+      pos.y
+    );
+  },
+  { passive:false }
 );
 
 canvas.addEventListener(
@@ -832,50 +877,9 @@ canvas.addEventListener(
   { passive:false }
 );
 
-// ===== End =====
-
-function endInteraction() {
-
-  dragging = -1;
-  resizing = -1;
-}
-
-canvas.addEventListener(
-  "mouseup",
-  endInteraction
-);
-
-canvas.addEventListener(
-  "mouseleave",
-  endInteraction
-);
-
 canvas.addEventListener(
   "touchend",
   endInteraction
-);
-
-// ===== Delete =====
-
-window.addEventListener(
-  "keydown",
-  (e) => {
-
-    if (
-      e.key === "Delete" &&
-      selected !== -1
-    ) {
-
-      cropBoxes.splice(
-        selected,
-        1
-      );
-
-      selected = -1;
-
-      draw();
-    }
-  }
 );
 
 // ===== Buttons =====
@@ -938,10 +942,14 @@ document
           cropBoxes[i];
 
         let width =
-          box.width * 4;
+          Math.round(
+            box.width * 4
+          );
 
         let height =
-          box.height * 4;
+          Math.round(
+            box.height * 4
+          );
 
         if (
           exportMode.value ===
@@ -975,20 +983,11 @@ document
             "canvas"
           );
 
-        out.width =
-          width;
-
-        out.height =
-          height;
+        out.width = width;
+        out.height = height;
 
         const octx =
           out.getContext("2d");
-
-        octx.imageSmoothingEnabled =
-          true;
-
-        octx.imageSmoothingQuality =
-          "high";
 
         const sx =
           (box.x /
@@ -1009,37 +1008,6 @@ document
           (box.height /
             canvas.height) *
           image.height;
-
-        const stroke =
-          parseInt(
-            strokeSize.value
-          );
-
-        // ===== 描邊 =====
-
-        octx.save();
-
-        octx.shadowColor =
-          "rgba(255,255,255,0.95)";
-
-        octx.shadowBlur =
-          stroke * 2.5;
-
-        octx.drawImage(
-          image,
-          sx,
-          sy,
-          sw,
-          sh,
-          0,
-          0,
-          width,
-          height
-        );
-
-        octx.restore();
-
-        // ===== 主圖 =====
 
         octx.drawImage(
           image,
@@ -1091,8 +1059,8 @@ document
 
         zip.file(
           "sticker_" +
-          (i + 1) +
-          ".png",
+            (i + 1) +
+            ".png",
           blob
         );
       }
